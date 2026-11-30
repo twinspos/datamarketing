@@ -518,7 +518,10 @@ function processSheet(name,raw,merges){
    let last='';for(let j=0;j<hdr.length;j++){if(hdr[j])last=hdr[j];if(nx[j])hdr[j]=(last&&last!==nx[j])?last+' – '+nx[j]:nx[j]}
    data=data.slice(1)}
  }
- data=data.filter(d=>d.v.some(c=>c));if(!data.length)return null;
+ const kosong=()=>{if(!hdr.some(h=>/^(cust|customer|nama perusahaan)$/i.test(h)))return null;   // sheet baru (mis. to-do list anggota baru) yang belum ada isinya
+  const kp=[],HH=[];hdr.forEach((h,j)=>{if(!h)return;let x=h;if(HH.includes(x))x+=' ('+colLetter(j)+')';kp.push(j);HH.push(x)});
+  return {name,note,cols:HH,rows:[],ri:[],ci:kp,fx:new Set(),mg:new Set(),hr:bi}};
+ data=data.filter(d=>d.v.some(c=>c));if(!data.length)return kosong();
  const keep=[];for(let j=0;j<W;j++)if(data.some(d=>d.v[j]))keep.push(j);
  const H=[];
  keep.forEach(j=>{let h=hdr[j];if(!h){h=guessCol(data.map(d=>d.v[j]).filter(Boolean));h=h?h+' ('+colLetter(j)+')':'Kolom '+colLetter(j)}
@@ -528,7 +531,7 @@ function processSheet(name,raw,merges){
  const ci=H.map((h,i)=>['cust','customer','nama perusahaan'].includes(h.toLowerCase())?i:-1).filter(i=>i>=0);
  H.forEach((h,j)=>{if(FD.includes(h.toLowerCase())&&ci.length){let last='';for(const d of D){const r=d.v;if(r[j])last=r[j];else if(ci.some(k=>r[k])){r[j]=last;d.f[j]=true}}}});
  const fdi=H.map((h,j)=>FD.includes(h.toLowerCase())||['no','-'].includes(h.toLowerCase())?j:-1).filter(j=>j>=0);
- D=D.filter(d=>d.v.some((c,j)=>c&&!fdi.includes(j)));if(!D.length)return null;
+ D=D.filter(d=>d.v.some((c,j)=>c&&!fdi.includes(j)));if(!D.length)return kosong();
  const fx=new Set(),mg=new Set();
  D.forEach((d,k)=>d.v.forEach((_,j)=>{if(d.f[j])fx.add(k+','+j);if(d.m[j])mg.add(k+','+j)}));
  return {name,note,cols:H,rows:D.map(d=>d.v),ri:D.map(d=>d.i),ci:keep,fx,mg,hr:bi};
