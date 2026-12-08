@@ -390,6 +390,7 @@ aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:rgb
   <label>PIN (4–8 angka)<input id="tpin" inputmode="numeric" maxlength="8" placeholder="mis. 482915"></label>
   <label>Role<select id="trole"><option>Sales</option><option>Admin</option></select></label>
   <label>Status<select id="taktif"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></label>
+  <label class="full">Jabatan<input id="tjab" maxlength="50" placeholder="mis. Marketing, Marketing Digital, Admin Sales"></label>
   <label class="full rem2"><span><input type="checkbox" id="ttodo" checked> Buatkan sheet <b id="ttodon">to do list</b> di Google Sheets</span></label>
  </div>
  <div class="act" style="margin-top:16px"><span class="msg" id="tmsg"></span>
@@ -458,6 +459,19 @@ aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:rgb
  <div class="act" style="margin-top:16px"><span class="msg" id="lmsg"></span>
   <button class="ghost" id="lbatal">Batal</button><button id="lsimpan">Simpan laporan</button></div>
 </div></div>
+<div class="modal" id="kmod"><div class="mbox" style="max-width:640px">
+ <h3 id="ktitle">📝 Tambah kegiatan</h3>
+ <p style="margin-bottom:6px">Kegiatan di luar cari data — meeting, kunjungan, urusan admin, koordinasi, dll. Satu isian = satu kegiatan.</p>
+ <div class="fg">
+  <label>Tanggal<input type="date" id="ktgl"></label>
+  <label>Nama<select id="knama"></select></label>
+  <label class="full">Aktivitas *<textarea id="kakt" maxlength="2000" placeholder="mis. Meeting dengan tim produksi soal jadwal kirim sampel ADC12"></textarea></label>
+  <label class="full">Kendala<textarea id="kken" maxlength="1000" placeholder="mis. Sampel belum siap, masih menunggu hasil QC"></textarea></label>
+  <label>Eskalasi<input id="kesk" list="keskdl" maxlength="500" placeholder="ke siapa / apa yang perlu diputuskan"><datalist id="keskdl"></datalist></label>
+  <label>Catatan<input id="kcat" maxlength="1000" placeholder="mis. follow up besok pagi"></label>
+ </div>
+ <div class="act" style="margin-top:14px"><span class="msg" id="kmsg"></span><button class="ghost" id="kbatal">Tutup</button><button class="ghost" id="ksimpan2">Simpan &amp; tambah lagi</button><button id="ksimpan">Simpan</button></div>
+</div></div>
 <input type="file" id="logofile" accept="image/*" style="display:none">
 <div class="filters" id="filters"></div>
 <div class="content" id="content"></div>
@@ -490,7 +504,7 @@ aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:rgb
 <script>
 let DATA=[];
 const OFFLINE=DATA;
-let LOG=null,LAP=[],TIMN=[],AKT=[],LEAD=[],LEADLOG=[],DIG=[],SUMBERL=['Website','LinkedIn','Instagram','Facebook','Pameran','Google Maps','Referensi','Telepon / Cold call','Lainnya'],KANALL=['Website','LinkedIn','Instagram','Facebook'],TAHAPL=['Data','Dihubungi','Respon','Qualified','Diserahkan','Tidak Cocok'],SALEST=[]; // riwayat update dari Google Sheets
+let LOG=null,LAP=[],KEG=[],TIMN=[],AKT=[],LEAD=[],LEADLOG=[],DIG=[],SUMBERL=['Website','LinkedIn','Instagram','Facebook','Pameran','Google Maps','Referensi','Telepon / Cold call','Lainnya'],KANALL=['Website','LinkedIn','Instagram','Facebook'],TAHAPL=['Data','Dihubungi','Respon','Qualified','Diserahkan','Tidak Cocok'],SALEST=[]; // riwayat update dari Google Sheets
 // URL Web App Apps Script bisa juga ditulis langsung di sini:
 const DEFAULT_API='';
 // ==== pengolah data sheet ====
@@ -642,7 +656,7 @@ function buildSide(){
  <div class="sbar"></div><div class="sq">${SVG.search}<input id="sideq" placeholder="Cari menu / sheet…" value="${esc(SQ)}" autocomplete="off"></div>`;
  h+=`<div class="slbl">Menu Utama</div>`;
  h+=top(-1,SVG.home,'Ringkasan')+top(-8,SVG.funnel,'Pipeline Lead',LEAD.length);
- h+=`<div class="slbl">Laporan</div>`+top(-5,SVG.cal,'Laporan Harian')+top(-7,SVG.cal,'Laporan Mingguan')+top(-6,SVG.cal,'Laporan Bulanan')+top(-9,SVG.chart,'Laporan Digital')+top(-10,SVG.chart,'Perbandingan');
+ h+=`<div class="slbl">Laporan</div>`+top(-5,SVG.cal,'Laporan Harian')+top(-11,SVG.clip,'Laporan Kegiatan')+top(-7,SVG.cal,'Laporan Mingguan')+top(-6,SVG.cal,'Laporan Bulanan')+top(-9,SVG.chart,'Laporan Digital')+top(-10,SVG.chart,'Perbandingan');
  h+=`<div class="slbl">Lainnya</div>`+top(-3,SVG.clock,'Riwayat Update',LOG&&LOG.length)+(AUTH.role==='Admin'?top(-4,SVG.gear,'Kelola Tim'):'');
  h+=`<div class="slbl">Data</div>`;
  if(AUTH.role==='Admin'){
@@ -722,6 +736,7 @@ function show(i){
  if(i===-8) return pipeView();
  if(i===-9) return digView();
  if(i===-10) return cmpView();
+ if(i===-11) return kegView();
  if(i<0) return overview();
  const s=DATA[i];
  $('crumb').textContent=groupOf(s.name);
@@ -1631,6 +1646,134 @@ function csvCmp(){
  const t=rows.map(r=>r.map(q).join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+t],{type:'text/csv'}));a.download=cpFile()+'.csv';a.click();
 }
+// ==== Laporan Kegiatan (aktivitas harian di luar cari data) ====
+const KG={per:'h',from:'',to:'',nama:''};
+function kgSet(per){KG.per=per;const t=todayISO();
+ if(per==='h'){KG.from=KG.to=t}else if(per==='k'){KG.from=KG.to=shiftISO(t,-1)}else if(per==='m'){[KG.from,KG.to]=mingguOf(t)}else if(per==='b'){KG.from=t.slice(0,8)+'01';KG.to=t}}
+function kegNames(){const a=[AUTH.u,...timNames(),...KEG.map(k=>k.nama)].filter(Boolean);return a.filter((v,i)=>a.findIndex(x=>x.toLowerCase()===v.toLowerCase())===i).sort((x,y)=>x.localeCompare(y))}
+function kegList(){return KEG.filter(k=>k.tgl>=KG.from&&k.tgl<=KG.to&&(!KG.nama||k.nama.toLowerCase()===KG.nama.toLowerCase()))
+ .sort((a,b)=>a.tgl!==b.tgl?(a.tgl<b.tgl?1:-1):a.nama!==b.nama?a.nama.localeCompare(b.nama):((a.waktu||'')<(b.waktu||'')?-1:1))}
+const kegBisa=k=>AUTH.role==='Admin'||(k.nama||'').toLowerCase()===AUTH.u.toLowerCase();
+const hariTgl=iso=>{const [y,m,d]=iso.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('id',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
+function kgLabel(){return KG.from===KG.to?hariTgl(KG.from):tglPanjang(KG.from)+' – '+tglPanjang(KG.to)}
+function kegBelum(){if(KG.from!==KG.to||KG.nama)return [];const ada=new Set(KEG.filter(k=>k.tgl===KG.from).map(k=>k.nama.toLowerCase()));return timNames().filter(n=>!ada.has(n.toLowerCase()))}
+function kegView(){
+ if(!KG.from)kgSet('h');
+ $('crumb').textContent='Laporan ke atasan';$('title').innerHTML='Laporan Kegiatan';$('q').style.display='none';$('csv').style.display='none';
+ if(!AUTH.u){$('filters').innerHTML='';$('content').innerHTML='<div class="meta">Login dulu untuk melihat laporan.</div>';return}
+ const o=(v,l)=>`<option value="${v}" ${KG.per===v?'selected':''}>${l}</option>`;
+ $('filters').innerHTML=`<label>Periode<select id="kgp">${o('h','Hari ini')}${o('k','Kemarin')}${o('m','Minggu ini')}${o('b','Bulan ini')}${o('c','Pilih tanggal…')}</select></label>
+ <label>Dari<input type="date" id="kgf" value="${KG.from}"></label><label>Sampai<input type="date" id="kgt" value="${KG.to}"></label>
+ <label>Nama<select id="kgn"><option value="">Semua</option>${kegNames().map(n=>`<option ${KG.nama===n?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
+ <button onclick="openKeg()">＋ Tambah kegiatan</button>
+ <button class="ghost" onclick="copyKeg()">📋 Salin teks WA</button><button class="ghost" onclick="dlKeg()">⬇ Download gambar</button><button class="ghost" onclick="printKeg()">🖨 Cetak / PDF</button><button class="ghost" onclick="csvKeg()">📊 Export Excel</button>`;
+ $('kgp').onchange=e=>{if(e.target.value!=='c')kgSet(e.target.value);else KG.per='c';kegView()};
+ $('kgf').onchange=e=>{KG.from=e.target.value||KG.from;if(KG.to<KG.from)KG.to=KG.from;KG.per='c';kegView()};
+ $('kgt').onchange=e=>{KG.to=e.target.value||KG.to;if(KG.to<KG.from)KG.from=KG.to;KG.per='c';kegView()};
+ $('kgn').onchange=e=>{KG.nama=e.target.value;drawKeg()};
+ drawKeg();
+}
+function drawKeg(){
+ const L=kegList(),org=new Set(L.map(k=>k.nama.toLowerCase())).size,ken=L.filter(k=>k.kendala).length,esk=L.filter(k=>k.eskalasi).length,bl=kegBelum();
+ const pre=v=>v?`<div style="white-space:pre-wrap;word-break:break-word">${esc(v)}</div>`:'<span style="color:#cbd5e1">—</span>';
+ let last='';
+ const rows=L.map(k=>{const sep=k.tgl!==last;last=k.tgl;
+  return (sep?`<tr><td colspan="8" style="background:#eef3fc;font-weight:800;color:#0b1f4d">${esc(hariTgl(k.tgl))}</td></tr>`:'')+
+  `<tr><td style="white-space:nowrap">${esc(k.tgl.slice(8,10)+'/'+k.tgl.slice(5,7))}</td><td style="white-space:nowrap"><div style="display:flex;align-items:center;gap:8px">${avatar(k.nama)}<b>${esc(k.nama)}</b></div></td><td>${esc(k.jabatan||'')}</td>
+  <td style="min-width:240px">${pre(k.aktivitas)}</td><td style="min-width:160px;${k.kendala?'background:#fff7ed':''}">${pre(k.kendala)}</td><td style="min-width:140px;${k.eskalasi?'background:#fef2f2;color:#b42318;font-weight:600':''}">${pre(k.eskalasi)}</td><td style="min-width:140px">${pre(k.catatan)}</td>
+  <td style="white-space:nowrap">${kegBisa(k)?`<button class="eb" title="Edit" onclick="openKeg(${esc(JSON.stringify(k.id))})">✏️</button><button class="eb" title="Hapus" onclick="hapusKeg(${esc(JSON.stringify(k.id))})">🗑️</button>`:''}</td></tr>`}).join('');
+ $('content').innerHTML=`<div class="kpis">
+  <div class="kpi"><div class="v">${L.length}</div><div class="l">Kegiatan tercatat</div></div>
+  <div class="kpi"><div class="v">${org}${KG.from===KG.to&&!KG.nama?' / '+(org+bl.length):''}</div><div class="l">Orang yang lapor</div></div>
+  <div class="kpi"><div class="v">${ken}</div><div class="l">Ada kendala</div></div>
+  <div class="kpi"><div class="v">${esk}</div><div class="l">Perlu eskalasi</div></div></div>
+  ${bl.length?`<div class="box" style="margin-bottom:12px;border-left:4px solid #f5a300"><b>Belum lapor ${KG.from===todayISO()?'hari ini':esc(tglPanjang(KG.from))}:</b> ${bl.map(esc).join(', ')}</div>`:''}
+  <div class="box"><div class="sec" style="margin-top:0">${esc(kgLabel())} — ${L.length} kegiatan</div>
+  <div class="tw" style="max-height:none"><table class="rtab"><thead><tr><th>Tanggal</th><th>Nama</th><th>Jabatan</th><th>Aktivitas</th><th>Kendala</th><th>Eskalasi</th><th>Catatan</th><th></th></tr></thead><tbody>
+  ${rows||'<tr><td colspan="8" class="blank">Belum ada kegiatan di periode ini — klik ＋ Tambah kegiatan</td></tr>'}</tbody></table></div></div>`;
+}
+let KED=null;
+function openKeg(id){
+ if(!AUTH.u){showLogin('Login dulu');return}
+ const k=id?KEG.find(x=>x.id===id):null;KED=k;
+ const adm=AUTH.role==='Admin',ns=adm?kegNames():[AUTH.u];
+ $('knama').innerHTML=ns.map(n=>`<option ${(k?k.nama:AUTH.u).toLowerCase()===n.toLowerCase()?'selected':''}>${esc(n)}</option>`).join('');
+ $('knama').disabled=!adm||!!k;
+ $('ktitle').textContent=k?'✏️ Edit kegiatan':'📝 Tambah kegiatan';
+ $('ktgl').value=k?k.tgl:(KG.from===KG.to?KG.from:todayISO());
+ $('kakt').value=k?k.aktivitas:'';$('kken').value=k?k.kendala:'';$('kesk').value=k?k.eskalasi:'';$('kcat').value=k?k.catatan:'';
+ $('keskdl').innerHTML=[...new Set([LS('mdb_lapke')||'Pak Willy',...SALEST,...KEG.map(x=>x.eskalasi).filter(v=>v&&v.length<40)])].map(v=>`<option value="${esc(v)}">`).join('');
+ $('ksimpan2').style.display=k?'none':'';
+ $('kmsg').textContent='';$('kmsg').className='msg';$('kmod').classList.add('show');setTimeout(()=>$('kakt').focus(),50);
+}
+async function simpanKeg(lagi){
+ const m=$('kmsg'),tgl=$('ktgl').value,akt=$('kakt').value.trim();
+ if(!tgl){m.className='msg err';m.textContent='Pilih tanggal';return}
+ if(!akt){m.className='msg err';m.textContent='Isi aktivitasnya';$('kakt').focus();return}
+ const body={action:'keg_simpan',u:AUTH.u,p:AUTH.p,id:KED?KED.id:'',tgl,nama:$('knama').value,aktivitas:akt,kendala:$('kken').value.trim(),eskalasi:$('kesk').value.trim(),catatan:$('kcat').value.trim()};
+ $('ksimpan').disabled=$('ksimpan2').disabled=true;m.className='msg';m.textContent='Menyimpan…';
+ try{const r=await post(getAPI(),JSON.stringify(body));if(r.auth===false){$('kmod').classList.remove('show');logout(r.error);return}if(!r.ok)throw new Error(r.error||'Gagal');
+  if(r.keg){const i=KEG.findIndex(x=>x.id===r.keg.id);if(i>=0)KEG[i]=r.keg;else KEG.push(r.keg)}else loadLive(true);
+  if(lagi){$('kakt').value='';$('kken').value='';$('kesk').value='';$('kcat').value='';m.className='msg ok';m.textContent='✔ Tersimpan — isi kegiatan berikutnya';$('kakt').focus()}
+  else{$('kmod').classList.remove('show');toast('✔ Kegiatan tersimpan')}
+  if(cur===-11)drawKeg();
+ }catch(e){m.className='msg err';m.textContent='❌ '+e.message}finally{$('ksimpan').disabled=$('ksimpan2').disabled=false}
+}
+$('ksimpan').onclick=()=>simpanKeg(false);$('ksimpan2').onclick=()=>simpanKeg(true);
+$('kbatal').onclick=()=>$('kmod').classList.remove('show');
+async function hapusKeg(id){
+ if(!confirm('Hapus kegiatan ini?'))return;
+ try{const r=await post(getAPI(),JSON.stringify({action:'keg_hapus',u:AUTH.u,p:AUTH.p,id}));if(!r.ok)throw new Error(r.error||'Gagal');
+  KEG=KEG.filter(x=>x.id!==id);toast('Kegiatan dihapus');if(cur===-11)drawKeg()}catch(e){toast('❌ '+e.message)}
+}
+function copyKeg(){
+ const L=kegList(),ke=LS('mdb_lapke')||'Pak Willy';if(!L.length){toast('Belum ada kegiatan di periode ini');return}
+ let t=`*LAPORAN KEGIATAN HARIAN*\n${kgLabel()} — Laporan ke ${ke}\n`,lt='',ln='',no=0;
+ L.forEach(k=>{if(k.tgl!==lt){lt=k.tgl;ln='';if(KG.from!==KG.to)t+=`\n📅 *${hariTgl(k.tgl)}*\n`}
+  if(k.nama!==ln){ln=k.nama;no=0;t+=`\n*${k.nama}*${k.jabatan?' ('+k.jabatan+')':''}\n`}
+  t+=`${++no}. ${k.aktivitas}\n`+(k.kendala?`   Kendala: ${k.kendala}\n`:'')+(k.eskalasi?`   Eskalasi: ${k.eskalasi}\n`:'')+(k.catatan?`   Catatan: ${k.catatan}\n`:'')});
+ const bl=kegBelum();if(bl.length)t+=`\n_Belum lapor: ${bl.join(', ')}_`;
+ navigator.clipboard.writeText(t.trim()).then(()=>toast('✔ Teks laporan disalin — tinggal paste di WhatsApp'),()=>toast('Gagal menyalin'));
+}
+function kegSummary(){
+ const L=kegList(),ke=LS('mdb_lapke')||'Pak Willy',org=new Set(L.map(k=>k.nama.toLowerCase())).size,bl=kegBelum();
+ const th='padding:11px 12px;font-size:13px;font-weight:700;color:#fff!important;background:#0b1f4d!important;text-align:left;border:0;text-transform:none;letter-spacing:.02em';
+ const td='padding:10px 12px;font-size:14.5px;vertical-align:top;border-top:1px solid #e2e8f0;white-space:pre-wrap;word-break:break-word';
+ let last='';
+ const rows=L.map(k=>{const sep=k.tgl!==last;last=k.tgl;
+  return (sep&&KG.from!==KG.to?`<tr><td colspan="7" style="padding:9px 12px;background:#eef3fc;font-weight:800;color:#0b1f4d;font-size:15px">${esc(hariTgl(k.tgl))}</td></tr>`:'')+
+  `<tr><td style="${td};white-space:nowrap">${esc(k.tgl.slice(8,10)+'/'+k.tgl.slice(5,7))}</td><td style="${td};font-weight:700;white-space:nowrap">${esc(k.nama)}</td><td style="${td};color:#475569">${esc(k.jabatan||'')}</td><td style="${td}">${esc(k.aktivitas)}</td><td style="${td};${k.kendala?'background:#fff7ed':''}">${esc(k.kendala||'—')}</td><td style="${td};${k.eskalasi?'background:#fef2f2;color:#b42318;font-weight:700':''}">${esc(k.eskalasi||'—')}</td><td style="${td}">${esc(k.catatan||'—')}</td></tr>`}).join('');
+ const card=(t,v,c)=>`<div style="border-radius:16px;padding:14px 18px;background:#f8fafc;border:1px solid #e8edf5"><div style="font-size:14px;font-weight:700;color:#475569">${t}</div><div style="font-size:40px;font-weight:800;line-height:1.15;color:${c}">${v}</div></div>`;
+ return `<div style="font-family:inherit;color:#0f172a;background:#fff;width:1100px">
+ <div style="height:8px;background:linear-gradient(90deg,#c8102e 0%,#f05a3c 30%,#1f7a3a 70%,#0b1f4d 100%)"></div>
+ <div style="padding:26px 36px 30px">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:20px">
+  <div style="display:flex;align-items:center;gap:22px"><div style="display:flex;align-items:center;gap:16px;padding-right:22px;border-right:2px solid #e2e8f0">${logoHdr('')}</div>
+  <div><div style="font-size:13px;font-weight:700;color:#64748b;letter-spacing:.12em">LAPORAN KE ${esc(ke.toUpperCase())}</div><div style="font-size:30px;font-weight:800;color:#0b1f4d;line-height:1.15">Laporan Kegiatan Harian</div>${KG.nama?`<div style="font-size:15px;color:#475569">${esc(KG.nama)}</div>`:''}</div></div>
+  <div style="background:#0b1f4d;color:#fff;border-radius:14px;padding:10px 18px;text-align:right"><div style="font-size:11.5px;letter-spacing:.12em;opacity:.75;font-weight:700">PERIODE</div><div style="font-size:18px;font-weight:800">${esc(kgLabel())}</div></div></div>
+ <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px">
+  ${card('Kegiatan',L.length,'#0b1f4d')}${card('Orang lapor',org,'#1d4ed8')}${card('Ada kendala',L.filter(k=>k.kendala).length,'#b45309')}${card('Perlu eskalasi',L.filter(k=>k.eskalasi).length,'#b42318')}</div>
+ ${bl.length?`<div style="margin-top:14px;font-size:16px;background:#fff8e6;border-radius:12px;padding:10px 16px;border-left:5px solid #f5a300"><b>Belum lapor:</b> ${bl.map(esc).join(', ')}</div>`:''}
+ <table style="width:100%;border-collapse:separate;border-spacing:0;margin-top:18px;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">
+ <thead><tr><th style="${th}">Tanggal</th><th style="${th}">Nama</th><th style="${th}">Jabatan</th><th style="${th};width:30%">Aktivitas</th><th style="${th}">Kendala</th><th style="${th}">Eskalasi</th><th style="${th}">Catatan</th></tr></thead>
+ <tbody>${rows||`<tr><td colspan="7" style="padding:16px;color:#64748b;text-align:center">Belum ada kegiatan</td></tr>`}</tbody></table>
+ <div style="margin-top:14px;font-size:12.5px;color:#94a3b8;text-align:right">PT Sumi Win Mukti · Garuda Aluminium Nusantara · ${esc(new Date().toLocaleString('id'))}</div>
+ </div></div>`;
+}
+const kgFile=()=>'Laporan Kegiatan '+(KG.from===KG.to?KG.from:KG.from+'_'+KG.to)+(KG.nama?' '+KG.nama:'');
+async function dlKeg(){
+ toast('Menyiapkan gambar…');let k;
+ try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');k=shotClone(kegSummary());
+  const c=await html2canvas(k.firstElementChild,{scale:2,backgroundColor:'#ffffff',useCORS:true,windowWidth:1300});
+  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=kgFile()+'.png';a.click();
+ }catch(e){toast('Gagal membuat gambar — pakai 🖨 Cetak / PDF')}finally{if(k)k.remove()}
+}
+function printKeg(){const k=shotClone(kegSummary());k.style.zIndex='';setTimeout(()=>{window.print();k.remove()},100)}
+function csvKeg(){
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const rows=[['Tanggal','Nama','Jabatan','Aktivitas','Kendala','Eskalasi','Catatan','Waktu Input'],...kegList().map(k=>[k.tgl,k.nama,k.jabatan,k.aktivitas,k.kendala,k.eskalasi,k.catatan,k.waktu])];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download=kgFile()+'.csv';a.click();
+}
 // ==== Kelola Tim (admin) ====
 let TEAM=null,TED=null;
 async function timApi(action,extra){const r=await post(getAPI(),JSON.stringify(Object.assign({action,u:AUTH.u,p:AUTH.p},extra||{})));
@@ -1645,7 +1788,7 @@ async function timView(){
  const act=TEAM.filter(u=>u.aktif).length;
  let h=`<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap"><div class="meta" style="margin:0;flex:1"><b>${TEAM.length}</b> akun · ${act} aktif — tambah sales di sini, tidak perlu ubah kode atau GitHub.</div>
  <button onclick="openTim()">➕ Tambah anggota</button></div><div class="ulist">`;
- h+=TEAM.map((u,i)=>`<div class="ucard ${u.aktif?'':'off'}">${avatar(u.nama)}<div class="inf"><b>${esc(u.nama)}</b><span class="badge ${u.role==='Admin'?'adm':'sal'}">${esc(u.role)}</span>${u.aktif?'':'<span class="badge off">Nonaktif</span>'}
+ h+=TEAM.map((u,i)=>`<div class="ucard ${u.aktif?'':'off'}">${avatar(u.nama)}<div class="inf"><b>${esc(u.nama)}</b><span class="badge ${u.role==='Admin'?'adm':'sal'}">${esc(u.role)}</span>${u.jabatan?`<span style="font-size:12px;color:var(--mut);margin-left:6px">${esc(u.jabatan)}</span>`:''}${u.aktif?'':'<span class="badge off">Nonaktif</span>'}
   <div>${u.todo?'✔ punya sheet to-do list':'— belum punya sheet to-do list'}${u.dibuat?' · dibuat '+esc(u.dibuat.slice(0,10)):''}</div></div>
   <button class="ghost" onclick="openTim(${i})">Ubah</button>${u.nama===AUTH.u?'':`<button class="ghost" style="color:#b42318" onclick="hapusTim(${i})">Hapus</button>`}</div>`).join('');
  $('content').innerHTML=h+'</div>';
@@ -1655,7 +1798,7 @@ function openTim(i){
  $('ttitle').textContent=u?'✏️ Ubah akun '+u.nama:'➕ Tambah anggota tim';
  $('tsub').textContent=u?'Kosongkan PIN bila tidak ingin mengganti PIN.':'Akun ini dipakai untuk login di link Marketing Database.';
  $('tnama').value=u?u.nama:'';$('tnama').disabled=!!u;$('tpin').value='';$('tpin').placeholder=u?'(tidak diganti)':'mis. 482915';
- $('trole').value=u?u.role:'Sales';$('taktif').value=u&&!u.aktif?'0':'1';
+ $('trole').value=u?u.role:'Sales';$('tjab').value=u?(u.jabatan||''):'';$('taktif').value=u&&!u.aktif?'0':'1';
  $('ttodo').checked=!u||!u.todo;$('ttodo').parentNode.parentNode.style.display=u&&u.todo?'none':'';
  $('tmsg').textContent='';$('tmsg').className='msg';updTodo();
  $('tmod').classList.add('show');setTimeout(()=>(u?$('tpin'):$('tnama')).focus(),50);
@@ -1670,7 +1813,7 @@ $('tsimpan').onclick=async()=>{
  if(pin&&!/^\d{4,8}$/.test(pin)){m.className='msg err';m.textContent='PIN harus 4–8 angka';return}
  if(!TED&&TEAM&&TEAM.some(u=>u.nama.toLowerCase()===nama.toLowerCase())){m.className='msg err';m.textContent='Nama sudah ada — pakai tombol Ubah';return}
  $('tsimpan').disabled=true;m.className='msg';m.textContent='Menyimpan…';
- try{const r=await timApi('tim_simpan',{nama,pin,role:$('trole').value,aktif:$('taktif').value==='1',buatTodo:$('ttodo').checked});
+ try{const r=await timApi('tim_simpan',{nama,pin,role:$('trole').value,jabatan:$('tjab').value.trim(),aktif:$('taktif').value==='1',buatTodo:$('ttodo').checked});
   $('tmod').classList.remove('show');toast('✔ Akun '+nama+' disimpan'+(r.todoDibuat?' + sheet to-do list dibuat':''));
   if(r.todoDibuat)loadLive(true);timView();
  }catch(e){m.className='msg err';m.textContent='❌ '+e.message}finally{$('tsimpan').disabled=false}
@@ -1741,18 +1884,18 @@ async function loadLive(keep){
   const nd=d.sheets.map(s=>processSheet(s.name,s.values,s.merges)).filter(Boolean);
   if(!nd.length)throw new Error('sheet kosong');
   const curName=cur>=0&&DATA[cur]?DATA[cur].name:null;
-  DATA=nd;_mdyG=null;LOG=Array.isArray(d.log)?d.log:[];LAP=Array.isArray(d.lap)?d.lap:[];AKT=Array.isArray(d.akt)?d.akt:[];LEAD=Array.isArray(d.lead)?d.lead:[];LEADLOG=Array.isArray(d.leadLog)?d.leadLog:[];DIG=Array.isArray(d.dig)?d.dig:[];if(Array.isArray(d.sumberLead))SUMBERL=d.sumberLead;if(Array.isArray(d.kanal))KANALL=d.kanal;if(Array.isArray(d.tahap))TAHAPL=d.tahap;SALEST=Array.isArray(d.salesTujuan)?d.salesTujuan:[];TIMN=Array.isArray(d.tim)?d.tim:[];
+  DATA=nd;_mdyG=null;LOG=Array.isArray(d.log)?d.log:[];LAP=Array.isArray(d.lap)?d.lap:[];KEG=Array.isArray(d.keg)?d.keg:[];AKT=Array.isArray(d.akt)?d.akt:[];LEAD=Array.isArray(d.lead)?d.lead:[];LEADLOG=Array.isArray(d.leadLog)?d.leadLog:[];DIG=Array.isArray(d.dig)?d.dig:[];if(Array.isArray(d.sumberLead))SUMBERL=d.sumberLead;if(Array.isArray(d.kanal))KANALL=d.kanal;if(Array.isArray(d.tahap))TAHAPL=d.tahap;SALEST=Array.isArray(d.salesTujuan)?d.salesTujuan:[];TIMN=Array.isArray(d.tim)?d.tim:[];
   const t=new Date(d.updated||Date.now());
   setStat('ok','Live · '+t.toLocaleTimeString('id',{hour:'2-digit',minute:'2-digit'})+' · auto 3 mnt');
   const ni=curName?DATA.findIndex(s=>s.name===curName):-1;
   lastLoad=Date.now();
-  const sig=DATA.reduce((a,s)=>a+s.rows.length,0)+'|'+(LOG||[]).length+'|'+AKT.length+'|'+LAP.length;
+  const sig=DATA.reduce((a,s)=>a+s.rows.length,0)+'|'+(LOG||[]).length+'|'+AKT.length+'|'+LAP.length+'|'+KEG.length;
   const changed=lastSig&&sig!==lastSig;lastSig=sig;
   if(keep){
    const sc=$('content').scrollTop;buildSide();
    if(cur>=0&&ni>=0){cur=ni;$('addbtn').style.display='';render()}
    else if(cur>=0){show(-1)}
-   else if(cur===-1)overview();else if(cur===-3)rLog();else if(cur===-5||cur===-6||cur===-7)drawRep();else if(cur===-8)drawPipe();else if(cur===-9)drawDig();else if(cur===-10)drawCmp();else if(cur===-2)gsearch();
+   else if(cur===-1)overview();else if(cur===-3)rLog();else if(cur===-5||cur===-6||cur===-7)drawRep();else if(cur===-8)drawPipe();else if(cur===-9)drawDig();else if(cur===-10)drawCmp();else if(cur===-11)drawKeg();else if(cur===-2)gsearch();
    $('content').scrollTop=sc;
    if(changed&&keep==='auto')toast('🔄 Ada data baru — tampilan diperbarui');
   }
