@@ -259,6 +259,8 @@ tr:hover{background:#f1f5ff}
 .rep .note li{position:relative;padding-left:26px;margin:7px 0;font-size:15px;font-weight:600}
 .rep .note li::before{content:'';position:absolute;left:0;top:4px;width:14px;height:14px;border-radius:50%;background:#f5b301}
 .rep .foot{background:#0b1f4d;color:#fff;text-align:right;padding:14px 36px;font-size:14px;letter-spacing:.02em;border-top:4px solid #f5b301}
+/* area foto untuk Download gambar: matikan gaya tabel layar (sticky, max-width, hover) supaya hasil tidak berantakan */
+#pipeshot{letter-spacing:0}#pipeshot th,#pipeshot td{position:static!important;max-width:none!important}#pipeshot tr:hover,#pipeshot tr:nth-child(even){background:inherit}
 @media print{body *{visibility:hidden}#repcard,#repcard *,#pipeshot,#pipeshot *{visibility:visible}#repcard,#pipeshot{position:absolute!important;left:0;top:0;width:100%;box-shadow:none}#pipeshot>div{width:auto!important}
  @page{size:A4 landscape;margin:8mm}}
 .eb.ak{font-size:12px;color:#b45309}.eb.ak.has{background:#fff4d6;font-weight:700}
@@ -1735,38 +1737,62 @@ function copyKeg(){
  const bl=kegBelum();if(bl.length)t+=`\n_Belum lapor: ${bl.join(', ')}_`;
  navigator.clipboard.writeText(t.trim()).then(()=>toast('✔ Teks laporan disalin — tinggal paste di WhatsApp'),()=>toast('Gagal menyalin'));
 }
-function kegSummary(){
- const L=kegList(),ke=LS('mdb_lapke')||'Pak Willy',org=new Set(L.map(k=>k.nama.toLowerCase())).size,bl=kegBelum();
- const th='padding:11px 12px;font-size:13px;font-weight:700;color:#fff!important;background:#0b1f4d!important;text-align:left;border:0;text-transform:none;letter-spacing:.02em';
- const td='padding:10px 12px;font-size:14.5px;vertical-align:top;border-top:1px solid #e2e8f0;white-space:pre-wrap;word-break:break-word';
- let last='';
- const rows=L.map(k=>{const sep=k.tgl!==last;last=k.tgl;
-  return (sep&&KG.from!==KG.to?`<tr><td colspan="7" style="padding:9px 12px;background:#eef3fc;font-weight:800;color:#0b1f4d;font-size:15px">${esc(hariTgl(k.tgl))}</td></tr>`:'')+
-  `<tr><td style="${td};white-space:nowrap">${esc(k.tgl.slice(8,10)+'/'+k.tgl.slice(5,7))}</td><td style="${td};font-weight:700;white-space:nowrap">${esc(k.nama)}</td><td style="${td};color:#475569">${esc(k.jabatan||'')}</td><td style="${td}">${esc(k.aktivitas)}</td><td style="${td};${k.kendala?'background:#fff7ed':''}">${esc(k.kendala||'—')}</td><td style="${td};${k.eskalasi?'background:#fef2f2;color:#b42318;font-weight:700':''}">${esc(k.eskalasi||'—')}</td><td style="${td}">${esc(k.catatan||'—')}</td></tr>`}).join('');
+// gambar laporan kegiatan: L = daftar kegiatan untuk halaman ini, pg = {i,n} nomor halaman
+function kegSummary(L,pg){
+ const ALL=kegList();L=L||ALL;pg=pg||{i:1,n:1};
+ const ke=LS('mdb_lapke')||'Pak Willy',org=new Set(ALL.map(k=>k.nama.toLowerCase())).size,bl=kegBelum();
+ const th='padding:11px 10px;font-size:13px;font-weight:700;color:#fff!important;background:#0b1f4d!important;text-align:left;border:0;text-transform:none;letter-spacing:0;white-space:normal;position:static';
+ const td='padding:10px 10px;font-size:14.5px;line-height:1.45;vertical-align:top;border-top:1px solid #e2e8f0;white-space:normal;overflow-wrap:anywhere;word-break:break-word;max-width:none;position:static';
+ const tx=v=>v?esc(v).replace(/\r?\n/g,'<br>'):'—';
+ const multi=KG.from!==KG.to;let last='';
+ const rows=L.map((k,i)=>{const sep=multi&&k.tgl!==last;last=k.tgl;
+  return (sep?`<tr data-s="1"><td colspan="7" style="${td};background:#eef3fc;font-weight:800;color:#0b1f4d;font-size:15px">${esc(hariTgl(k.tgl))}</td></tr>`:'')+
+  `<tr data-i="${i}" style="background:#fff"><td style="${td};white-space:nowrap">${esc(k.tgl.slice(8,10)+'/'+k.tgl.slice(5,7))}</td><td style="${td};font-weight:700">${esc(k.nama)}</td><td style="${td};color:#475569">${esc(k.jabatan||'')}</td><td style="${td}">${tx(k.aktivitas)}</td><td style="${td};${k.kendala?'background:#fff7ed':''}">${tx(k.kendala)}</td><td style="${td};${k.eskalasi?'background:#fef2f2;color:#b42318;font-weight:700':''}">${tx(k.eskalasi)}</td><td style="${td}">${tx(k.catatan)}</td></tr>`}).join('');
  const card=(t,v,c)=>`<div style="border-radius:16px;padding:14px 18px;background:#f8fafc;border:1px solid #e8edf5"><div style="font-size:14px;font-weight:700;color:#475569">${t}</div><div style="font-size:40px;font-weight:800;line-height:1.15;color:${c}">${v}</div></div>`;
- return `<div style="font-family:inherit;color:#0f172a;background:#fff;width:1100px">
+ const first=pg.i===1;
+ return `<div style="font-family:inherit;color:#0f172a;background:#fff;width:1100px;letter-spacing:0">
  <div style="height:8px;background:linear-gradient(90deg,#c8102e 0%,#f05a3c 30%,#1f7a3a 70%,#0b1f4d 100%)"></div>
  <div style="padding:26px 36px 30px">
  <div style="display:flex;justify-content:space-between;align-items:center;gap:20px">
   <div style="display:flex;align-items:center;gap:22px"><div style="display:flex;align-items:center;gap:16px;padding-right:22px;border-right:2px solid #e2e8f0">${logoHdr('')}</div>
   <div><div style="font-size:13px;font-weight:700;color:#64748b;letter-spacing:.12em">LAPORAN KE ${esc(ke.toUpperCase())}</div><div style="font-size:30px;font-weight:800;color:#0b1f4d;line-height:1.15">Laporan Kegiatan Harian</div>${KG.nama?`<div style="font-size:15px;color:#475569">${esc(KG.nama)}</div>`:''}</div></div>
-  <div style="background:#0b1f4d;color:#fff;border-radius:14px;padding:10px 18px;text-align:right"><div style="font-size:11.5px;letter-spacing:.12em;opacity:.75;font-weight:700">PERIODE</div><div style="font-size:18px;font-weight:800">${esc(kgLabel())}</div></div></div>
- <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px">
-  ${card('Kegiatan',L.length,'#0b1f4d')}${card('Orang lapor',org,'#1d4ed8')}${card('Ada kendala',L.filter(k=>k.kendala).length,'#b45309')}${card('Perlu eskalasi',L.filter(k=>k.eskalasi).length,'#b42318')}</div>
- ${bl.length?`<div style="margin-top:14px;font-size:16px;background:#fff8e6;border-radius:12px;padding:10px 16px;border-left:5px solid #f5a300"><b>Belum lapor:</b> ${bl.map(esc).join(', ')}</div>`:''}
- <table style="width:100%;border-collapse:separate;border-spacing:0;margin-top:18px;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">
- <thead><tr><th style="${th}">Tanggal</th><th style="${th}">Nama</th><th style="${th}">Jabatan</th><th style="${th};width:30%">Aktivitas</th><th style="${th}">Kendala</th><th style="${th}">Eskalasi</th><th style="${th}">Catatan</th></tr></thead>
+  <div style="background:#0b1f4d;color:#fff;border-radius:14px;padding:10px 18px;text-align:right"><div style="font-size:11.5px;letter-spacing:.12em;opacity:.75;font-weight:700">PERIODE${pg.n>1?' · HAL '+pg.i+'/'+pg.n:''}</div><div style="font-size:18px;font-weight:800">${esc(kgLabel())}</div></div></div>
+ ${first?`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px">
+  ${card('Kegiatan',ALL.length,'#0b1f4d')}${card('Orang lapor',org,'#1d4ed8')}${card('Ada kendala',ALL.filter(k=>k.kendala).length,'#b45309')}${card('Perlu eskalasi',ALL.filter(k=>k.eskalasi).length,'#b42318')}</div>
+ ${bl.length?`<div style="margin-top:14px;font-size:16px;background:#fff8e6;border-radius:12px;padding:10px 16px;border-left:5px solid #f5a300"><b>Belum lapor:</b> ${bl.map(esc).join(', ')}</div>`:''}`:''}
+ <table style="width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;margin-top:18px;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;min-width:0">
+ <colgroup><col style="width:68px"><col style="width:112px"><col style="width:120px"><col style="width:32%"><col><col style="width:120px"><col style="width:15%"></colgroup>
+ <thead><tr><th style="${th}">Tanggal</th><th style="${th}">Nama</th><th style="${th}">Jabatan</th><th style="${th}">Aktivitas</th><th style="${th}">Kendala</th><th style="${th}">Eskalasi</th><th style="${th}">Catatan</th></tr></thead>
  <tbody>${rows||`<tr><td colspan="7" style="padding:16px;color:#64748b;text-align:center">Belum ada kegiatan</td></tr>`}</tbody></table>
- <div style="margin-top:14px;font-size:12.5px;color:#94a3b8;text-align:right">PT Sumi Win Mukti · Garuda Aluminium Nusantara · ${esc(new Date().toLocaleString('id'))}</div>
+ <div style="margin-top:14px;font-size:12.5px;color:#94a3b8;display:flex;justify-content:space-between"><span>${pg.n>1?'Halaman '+pg.i+' dari '+pg.n:''}</span><span>PT Sumi Win Mukti · Garuda Aluminium Nusantara · ${esc(new Date().toLocaleString('id'))}</span></div>
  </div></div>`;
 }
 const kgFile=()=>'Laporan Kegiatan '+(KG.from===KG.to?KG.from:KG.from+'_'+KG.to)+(KG.nama?' '+KG.nama:'');
+// bagi baris ke beberapa halaman supaya tiap gambar tidak terlalu panjang (tetap tajam saat dikirim lewat WhatsApp)
+function kegPages(k,L){
+ const PAGE=1550,box=el=>el.getBoundingClientRect();
+ const ukur=pg=>{k.innerHTML=kegSummary(pg===1?L:L.slice(0,1),{i:pg,n:2});const r=k.firstElementChild,R=box(r),tb=box(r.querySelector('tbody')),tbl=box(r.querySelector('table'));return {r,top:tb.top-R.top,foot:R.bottom-tbl.bottom}};
+ const p2=ukur(2),p1=ukur(1);
+ const h=L.map((_,i)=>{const tr=p1.r.querySelector(`tr[data-i="${i}"]`),pv=tr.previousElementSibling;return box(tr).height+(pv&&pv.dataset.s?box(pv).height:0)});
+ const pages=[];let cur=[],used=0,cap=PAGE-p1.top-p1.foot;
+ L.forEach((x,i)=>{if(cur.length&&used+h[i]>cap){pages.push(cur);cur=[];used=0;cap=PAGE-p2.top-p2.foot}cur.push(x);used+=h[i]});
+ pages.push(cur);return pages;
+}
 async function dlKeg(){
- toast('Menyiapkan gambar…');let k;
- try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');k=shotClone(kegSummary());
-  const c=await html2canvas(k.firstElementChild,{scale:2,backgroundColor:'#ffffff',useCORS:true,windowWidth:1300});
-  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=kgFile()+'.png';a.click();
- }catch(e){toast('Gagal membuat gambar — pakai 🖨 Cetak / PDF')}finally{if(k)k.remove()}
+ const L=kegList();toast('Menyiapkan gambar…');let k;
+ try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
+  k=shotClone('');
+  const pages=L.length?kegPages(k,L):[[]],n=pages.length;
+  for(let i=0;i<n;i++){
+   k.innerHTML=kegSummary(pages[i],{i:i+1,n});const el=k.firstElementChild;
+   const sc=Math.max(1,Math.min(2,Math.sqrt(16e6/(el.offsetWidth*el.offsetHeight))));
+   const c=await html2canvas(el,{scale:sc,backgroundColor:'#ffffff',useCORS:true,windowWidth:1300,letterRendering:true});
+   const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=kgFile()+(n>1?' hal '+(i+1)+' dari '+n:'')+'.png';document.body.appendChild(a);a.click();a.remove();
+   if(i<n-1)await new Promise(r=>setTimeout(r,700));
+  }
+  if(n>1)toast('✔ '+n+' gambar diunduh (laporan dibagi per halaman)');
+ }catch(e){console.error(e);toast('Gagal membuat gambar — pakai 🖨 Cetak / PDF');}finally{if(k)k.remove()}
 }
 function printKeg(){const k=shotClone(kegSummary());k.style.zIndex='';setTimeout(()=>{window.print();k.remove()},100)}
 function csvKeg(){
